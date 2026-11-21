@@ -1,6 +1,6 @@
 apiVersion: v2
 name: fcli-bulk-audit
-description: One-shot SSC/Aviator bulk audit Job or suspended CronJob
+description: One-shot SSC/Aviator bulk audit Job. Scheduling creates a CronJob.
 type: application
 version: 0.3.0-rc.1
 appVersion: "0.3.0-rc.1"

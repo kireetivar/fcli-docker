@@ -15,6 +15,9 @@ services:
     secrets:
       - source: truststore-password
         target: truststore-password
+        uid: "10001"
+        gid: "10001"
+        mode: 0o440
 secrets:
   truststore-password:
     file: ./secrets/truststore-password

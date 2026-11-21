@@ -12,7 +12,7 @@ This summary covers the Linux bulk-audit release candidate. These controls do no
 - **Temporary sessions:** The runner creates private sessions and removes temporary data on normal exit or handled stop signals.
 - **Protected output:** The runner requests fcli credential masking and disables process memory dumps. Logs still require access controls.
 - **Execution limits:** Dry-run mode and one audit are defaults. Timeouts and resource limits bound execution.
-- **Restricted egress:** The Helm chart allows DNS and the HTTPS ports from the configured SSC and Aviator URLs. It excludes IPv4 link-local addresses and the AWS IPv6 metadata address. IPv6 link-local addresses stay reachable. Compose does not install an equivalent policy.
+- **Egress policy:** The Helm chart allows DNS and the HTTPS ports from the configured SSC and Aviator URLs. It excludes IPv4 link-local addresses and the AWS IPv6 metadata address. IPv6 link-local addresses stay reachable. Compose does not install an equivalent policy.
 - **Automated checks:** The workflow scans source files for secrets and vulnerabilities. Image checks reject critical findings, fixable high findings, and detected secrets.
 - **Build credentials:** Checkout does not retain Git credentials. The workflow uses a read-only repository token.
 
@@ -20,8 +20,7 @@ See [release maintenance](bulk-audit-release.md) for artifact validation, the sc
 
 ## Remaining work
 
-- **Review vulnerabilities:** The [2026-11-03 evaluation](base-image-provider-evaluation-2026-11-03.md) found zero known package vulnerabilities in the AWS candidate. The earlier UBI scan remains a historical record.
-  Rescan the release image. Resolve findings or record an approved risk decision.
+- **Review vulnerabilities:** The [2026-11-03 evaluation](base-image-provider-evaluation-2026-11-03.md) measured digest `d4495d25`. A later scan found fixable high findings in that digest. The current pin is `AMAZON_LINUX_BASE` in `linux/Dockerfile`. Rescan the release image. Resolve findings or record an approved risk decision.
 - **Review fcli dependencies:** Obtain the upstream dependency list. Operating system scans do not cover every dependency inside fcli.
 - **Protect credentials:** Configure Kubernetes storage encryption and access controls. Test credential replacement and expiry.
 - **Restrict network access:** Confirm the cluster enforces the chart NetworkPolicy. Add proxy ports when the environment uses a proxy. Protect host crash collectors.

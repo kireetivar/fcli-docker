@@ -41,9 +41,21 @@ services:
       BULK_AUDIT_TIMEOUT_SECONDS: ${BULK_AUDIT_TIMEOUT_SECONDS:-3600}
       BULK_AUDIT_EXCLUDE_FILTER: ${BULK_AUDIT_EXCLUDE_FILTER:-}
     secrets:
-      - ssc-token
-      - aviator-token
-      - aviator-private-key
+      - source: ssc-token
+        target: ssc-token
+        uid: "10001"
+        gid: "10001"
+        mode: 0o440
+      - source: aviator-token
+        target: aviator-token
+        uid: "10001"
+        gid: "10001"
+        mode: 0o440
+      - source: aviator-private-key
+        target: aviator-private-key
+        uid: "10001"
+        gid: "10001"
+        mode: 0o440
     logging:
       driver: local
       options:

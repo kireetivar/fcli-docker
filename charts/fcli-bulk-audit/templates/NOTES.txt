@@ -1,6 +1,13 @@
 The {{ if .Values.schedule.enabled }}CronJob{{ else }}Job{{ end }} {{ include "bulk.name" . }} uses existing Secret {{ .Values.existingSecret }}.
 It runs {{ .Values.audit.action }} with dryRun={{ .Values.audit.dryRun }} and maxAudits={{ .Values.audit.maxAudits }}.
-{{ if .Values.schedule.enabled }}Scheduling suspended: {{ .Values.schedule.suspend }}.{{ end }}
+{{- if .Values.schedule.enabled }}
+Scheduling suspended: {{ .Values.schedule.suspend }}. suspend applies only to this CronJob.
+{{- else }}
+This install is a Job and starts immediately. schedule.suspend applies only when schedule.enabled is true.
+{{- end }}
+{{- if not .Values.storage.existingLogClaim }}
+The log volume is removed with the Pod. Set storage.existingLogClaim to keep diagnostic files.
+{{- end }}
 
 Inspect logs:
   kubectl logs -n {{ .Release.Namespace }} -l app.kubernetes.io/instance={{ .Release.Name }} --all-containers=true --prefix=true

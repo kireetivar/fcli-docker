@@ -1,5 +1,7 @@
 # Base image provider evaluation: 2026-11-03
 
+> Historical record. This evaluation measured digest `d4495d25`. A later scan found fixable high findings in that digest. The current pin is `AMAZON_LINUX_BASE` in `linux/Dockerfile`. The measurements below stay as recorded.
+
 ## Recommendation
 
 Amazon Linux 2023 Minimal is the strongest tested alternative in this evaluation when the priorities are an established provider, compatibility with the existing runner, and a clean vulnerability scan. The final audit candidate has zero detected package vulnerabilities and secrets, passes all 20 offline runner tests, and passes the real fcli compatibility check with networking disabled and restricted container permissions.

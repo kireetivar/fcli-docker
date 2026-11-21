@@ -42,6 +42,8 @@ class HelmTests(unittest.TestCase):
         self.assertEqual(10001, pod["securityContext"]["runAsUser"])
         self.assertEqual("RuntimeDefault", pod["securityContext"]["seccompProfile"]["type"])
         container = pod["containers"][0]
+        self.assertEqual("Always", container["imagePullPolicy"])
+        self.assertNotIn("@", container["image"])
         self.assertTrue(container["securityContext"]["readOnlyRootFilesystem"])
         self.assertFalse(container["securityContext"]["allowPrivilegeEscalation"])
         self.assertEqual(["ALL"], container["securityContext"]["capabilities"]["drop"])
@@ -56,6 +58,24 @@ class HelmTests(unittest.TestCase):
         self.assertEqual(0o440, volumes['credentials']["secret"]["defaultMode"])
         self.assertEqual('128Mi', volumes['audit-logs']['emptyDir']['sizeLimit'])
         self.assertIn({'name': 'audit-logs', 'mountPath': '/logs'}, container['volumeMounts'])
+
+    def notes(self, *options):
+        result = subprocess.run(
+            ['helm', 'install', 'audit', str(CHART), '--dry-run=client', '--namespace', 'fcli-audit', *options],
+            capture_output=True, text=True)
+        self.assertEqual(0, result.returncode, result.stderr)
+        rendered = result.stdout.split('NOTES:', 1)
+        self.assertEqual(2, len(rendered), result.stdout)
+        return rendered[1]
+
+    def test_notes_state_job_start_and_log_lifetime(self):
+        notes = self.notes()
+        self.assertIn('audit-bulk-audit', notes)
+        self.assertIn('starts immediately', notes)
+        self.assertIn('removed with the Pod', notes)
+        scheduled = self.notes('--set', 'schedule.enabled=true')
+        self.assertIn('suspend applies only to this CronJob', scheduled)
+        self.assertNotIn('starts immediately', scheduled)
 
     def test_only_supported_actions(self):
         for action in ('audit-sast', 'audit-dast', 'sast-dast-correction'):
@@ -170,6 +190,10 @@ class HelmTests(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("docker"), "Docker Compose is required for configuration checks")
 class ComposeTests(unittest.TestCase):
+    def assert_secret_mode(self, mode):
+        parsed = int(mode, 8) if isinstance(mode, str) else mode
+        self.assertEqual(0o440, parsed)
+
     def render(self, *overrides, **settings):
         compose = ROOT / 'deploy/compose'
         prefixes = ('BULK_AUDIT_', 'FCLI_', 'SSC_', 'AVIATOR_', 'AWS_', 'CLOUDWATCH_', 'COMPOSE_')
@@ -210,6 +234,11 @@ class ComposeTests(unittest.TestCase):
         self.assertEqual('', service['environment']['BULK_AUDIT_FILTER'])
         self.assertNotIn('SSC_TOKEN', service['environment'])
         self.assertEqual({'ssc-token', 'aviator-token', 'aviator-private-key'}, set(doc['secrets']))
+        for name in ('ssc-token', 'aviator-token', 'aviator-private-key'):
+            mounted = next(item for item in service['secrets'] if item['source'] == name)
+            self.assertEqual('10001', str(mounted['uid']))
+            self.assertEqual('10001', str(mounted['gid']))
+            self.assert_secret_mode(mounted['mode'])
         self.assertTrue(all('size=' in mount for mount in service['tmpfs']))
         self.assertEqual('local', service['logging']['driver'])
         self.assertTrue(any(mount['target'] == '/logs' for mount in service['volumes']))
@@ -242,6 +271,10 @@ class ComposeTests(unittest.TestCase):
             'awslogs-create-group': 'false', 'awslogs-create-stream': 'true'}}, service['logging'])
         self.assertEqual('/run/truststore/store', service['environment']['FCLI_TRUSTSTORE'])
         self.assertEqual('/run/secrets/truststore-password', service['environment']['FCLI_TRUSTSTORE_PWD_FILE'])
+        password = next(item for item in service['secrets'] if item['source'] == 'truststore-password')
+        self.assertEqual('10001', str(password['uid']))
+        self.assertEqual('10001', str(password['gid']))
+        self.assert_secret_mode(password['mode'])
         self.assertFalse(any(key.startswith('AWS_') for key in service['environment']))
 
 

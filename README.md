@@ -4,11 +4,13 @@ This directory contains Dockerfiles and build configurations for creating fcli D
 
 ## Bulk-audit runner
 
-Read the [demo guide](docs/bulk-audit-demo-guide.md) for a simple explanation, diagrams, and a file reference.
-Use the [runbook](docs/bulk-audit-runbook.md) for a short Docker Compose or Helm test procedure.
-Read [release maintenance](docs/bulk-audit-release.md) for verified build stages and remaining production requirements.
-Use the [installation guide](docs/bulk-audit-guide.md) for Docker Compose, Helm, credentials, logs, and testing.
+Read the [installation guide](docs/bulk-audit-guide.md) before a Compose or Helm run.
+The [demo guide](docs/bulk-audit-demo-guide.md) explains the design. The [runbook](docs/bulk-audit-runbook.md) is the short test procedure.
+[Release maintenance](docs/bulk-audit-release.md) lists the build stages and the checks that remain operator work.
+`docker.yml` publishes the scratch, ubi9, and ubi9-sc images. It does not publish `fcli-bulk-audit`.
+The audit image base is `AMAZON_LINUX_BASE` in `linux/Dockerfile`.
 The container creates fresh sessions from credential files and runs one selected audit action.
+A container exit code of 0 repeats the fcli status. It does not mean every application audit succeeded.
 Start with a dry run and review the application scope before a live audit.
 
 ## Available Images
@@ -511,11 +513,11 @@ ERROR: Permission denied writing to /data
 
 **Solution:**
 ```bash
-# Run as your user
+# Run as your user so the mounted directory stays owned by you
 docker run --rm -u $(id -u):$(id -g) -v $(pwd)/data:/data fortifydocker/fcli:latest tool list
 
-# Or fix host directory permissions
-chmod 777 data
+# If the container stays on UID 10001, give that user ownership of the directory
+sudo chown 10001:10001 data
 ```
 
 ### Windows Image: Missing DLLs

@@ -101,15 +101,15 @@ You need Helm, `kubectl`, and a test cluster with access to SSC and Aviator.
    - Set `audit.sscUrl`, `audit.aviatorUrl`, `audit.aviatorTenant`, and `audit.filter`.
    - Keep `audit.action: audit-sast`, `audit.dryRun: true`, and `audit.maxAudits: 1`.
    - Keep `schedule.enabled: false` and `audit.sscInsecure: false`.
-   - Use `image.pullPolicy: Never` only when every eligible cluster node already has the image.
+   - Set `image.pullPolicy: Never` when every eligible cluster node already has the image. The chart default is `Always`, and `Always` cannot pull this image until it is published.
 
-5. Install the dry-run Job. Use an unused Helm release name; these commands use `poc`.
+5. Install the dry-run Job. Use an unused Helm release name; these commands use `audit`. The Job name is `audit-bulk-audit`, and the Job starts immediately.
 
    ```powershell
    helm lint charts/fcli-bulk-audit -f charts/fcli-bulk-audit/values.local.yaml
-   helm install poc charts/fcli-bulk-audit -n fcli-audit -f charts/fcli-bulk-audit/values.local.yaml
+   helm install audit charts/fcli-bulk-audit -n fcli-audit -f charts/fcli-bulk-audit/values.local.yaml
    kubectl -n fcli-audit get jobs,pods
-   kubectl -n fcli-audit logs -f job/poc-bulk-audit
+   kubectl -n fcli-audit logs -f job/audit-bulk-audit
    ```
 
    If the Pod is still starting, repeat the logs command after the Pod starts.
@@ -119,13 +119,13 @@ You need Helm, `kubectl`, and a test cluster with access to SSC and Aviator.
 
    ```powershell
    New-Item -ItemType Directory -Force deploy/compose/logs
-   kubectl -n fcli-audit logs job/poc-bulk-audit | Out-File -Encoding utf8 deploy/compose/logs/helm-dry-run.log
+   kubectl -n fcli-audit logs job/audit-bulk-audit | Out-File -Encoding utf8 deploy/compose/logs/helm-dry-run.log
    ```
 
 7. For one live audit, remove the completed dry-run release:
 
    ```powershell
-   helm uninstall poc -n fcli-audit
+   helm uninstall audit -n fcli-audit
    ```
 
 8. Set `audit.dryRun: false` in the local values. Keep the filter and `audit.maxAudits: 1`.
@@ -139,7 +139,7 @@ Use this procedure after the initial setup. Run commands in PowerShell from the 
 1. Confirm the previous Job has finished:
 
    ```powershell
-   kubectl -n fcli-audit get job poc-bulk-audit -o 'jsonpath={.status.conditions[*].type}'
+   kubectl -n fcli-audit get job audit-bulk-audit -o 'jsonpath={.status.conditions[*].type}'
    ```
 
    Look for a `Complete` or `Failed` condition. Wait if neither condition appears.
@@ -150,9 +150,9 @@ Use this procedure after the initial setup. Run commands in PowerShell from the 
    ```powershell
    New-Item -ItemType Directory -Force deploy/compose/logs
    $demoLog = 'deploy/compose/logs/helm-demo-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff') + '.log'
-   kubectl -n fcli-audit logs job/poc-bulk-audit | Out-File -Encoding utf8 -ErrorAction Stop $demoLog
+   kubectl -n fcli-audit logs job/audit-bulk-audit | Out-File -Encoding utf8 -ErrorAction Stop $demoLog
    if ($LASTEXITCODE -ne 0) { throw 'Could not save Job logs. Keep the release and inspect the Pod.' }
-   helm uninstall poc --namespace fcli-audit --wait
+   helm uninstall audit --namespace fcli-audit --wait
    ```
 
    Stop if saving the output fails.
@@ -164,9 +164,9 @@ Use this procedure after the initial setup. Run commands in PowerShell from the 
 3. Install a fresh Job and follow its logs:
 
    ```powershell
-   helm install poc charts/fcli-bulk-audit --namespace fcli-audit --values charts/fcli-bulk-audit/values.local.yaml --set audit.dryRun=true --set audit.maxAudits=1 --set schedule.enabled=false
+   helm install audit charts/fcli-bulk-audit --namespace fcli-audit --values charts/fcli-bulk-audit/values.local.yaml --set audit.dryRun=true --set audit.maxAudits=1 --set schedule.enabled=false
    kubectl -n fcli-audit get jobs,pods
-   kubectl -n fcli-audit logs -f job/poc-bulk-audit
+   kubectl -n fcli-audit logs -f job/audit-bulk-audit
    ```
 
    This command forces a manual dry run, even if the local values previously enabled live execution.

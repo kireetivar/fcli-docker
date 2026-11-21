@@ -235,15 +235,15 @@ Do not combine manual Secret management with External Secrets management for the
 
 4. Edit the image reference and `audit` connection settings in `values.local.yaml`.
 5. Keep `audit.dryRun: true`, `audit.maxAudits: 1`, and `schedule.enabled: false`.
-6. Set `image.pullPolicy: Never` only when the test cluster already has the local image.
+6. Set `image.pullPolicy: Never` when the test cluster already has the local image. The chart default is `Always`. `Always` asks the registry for the tag, and this image is not published yet.
 7. Check and install the chart:
 
 ```powershell
 helm lint charts/fcli-bulk-audit -f charts/fcli-bulk-audit/values.local.yaml
-helm template poc charts/fcli-bulk-audit -f charts/fcli-bulk-audit/values.local.yaml
-helm install poc charts/fcli-bulk-audit -n fcli-audit -f charts/fcli-bulk-audit/values.local.yaml
+helm template audit charts/fcli-bulk-audit -f charts/fcli-bulk-audit/values.local.yaml
+helm install audit charts/fcli-bulk-audit -n fcli-audit -f charts/fcli-bulk-audit/values.local.yaml
 kubectl -n fcli-audit get jobs,pods
-kubectl -n fcli-audit logs -f job/poc-bulk-audit
+kubectl -n fcli-audit logs -f job/audit-bulk-audit
 ```
 
 Review the same dry-run acceptance checks from section 3.
@@ -253,7 +253,7 @@ Save the output before cleanup; the chart removes completed Jobs after 24 hours 
 To change a completed Job's settings:
 
 1. Confirm that the Job has finished and save its logs.
-2. Run `helm uninstall poc -n fcli-audit`.
+2. Run `helm uninstall audit -n fcli-audit`.
 3. Edit the local values, including `audit.dryRun: false` for a reviewed live test.
 4. Repeat the installation and result checks.
 5. Restore `audit.dryRun: true` after the test.
@@ -489,6 +489,9 @@ That policy allows DNS and the HTTPS ports from `audit.sscUrl` and `audit.aviato
 The allowed ranges exclude IPv4 link-local addresses and the AWS IPv6 metadata address. IPv6 link-local addresses stay reachable.
 Set `network.restrictEgress` to false when the cluster uses an HTTP proxy, or when the policy controller rejects the chart policy.
 Confirm that the cluster enforces NetworkPolicy. A controller that ignores the object leaves egress open.
+
+Compose and Helm do not apply the same limits. Compose sets an init process, a process limit of 256, no extra swap, and `noexec` on `/work`. It mounts credential files as user and group `10001` with mode `0440`. Helm uses the container securityContext, file mode `0440`, and group `10001`. The runner also disables core dumps. Kubernetes emptyDir has no `noexec` option, and the chart does not set a process limit. Compose keeps logs in the named volume `audit-logs`. The default Helm log volume is an emptyDir and is removed with the Pod. Set `storage.existingLogClaim` to keep those files. `schedule.suspend` applies only when `schedule.enabled` is true. The default install is a Job and starts immediately. `image.pullPolicy` defaults to `Always` because an empty `image.digest` still follows the tag. `Always` does not pin image content. Set `image.digest` after publishing a scanned image, and set `image.pullPolicy: Never` only for a local test image.
+
 The chart does not configure host crash-collection services.
 The host owner must also protect or disable any system crash collector.
 See [Kubernetes secret guidance](https://kubernetes.io/docs/concepts/security/secrets-good-practices/) and [Amazon Linux security advisories](https://alas.aws.amazon.com/).

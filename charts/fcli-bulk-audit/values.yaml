@@ -2,10 +2,12 @@ image:
   repository: fcli-bulk-audit
   tag: 0.3.0-rc.1
   digest: ""
-  pullPolicy: IfNotPresent
+  # An empty digest still follows the tag. Always avoids a stale node copy. It does not pin content.
+  pullPolicy: Always
 imagePullSecrets: []
 
-# Default: a one-shot Job. Enable scheduling only after reviewing a live test.
+# Default install is a Job and starts immediately. Enable scheduling only after a reviewed live test.
+# suspend applies only to the CronJob created when enabled is true.
 schedule:
   enabled: false
   cron: "0 2 * * *"

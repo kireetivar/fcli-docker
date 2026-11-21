@@ -4,8 +4,7 @@ This project packages fcli so customers can run a Fortify bulk audit with consis
 Use Docker Compose on one computer. Use the Helm chart on a Kubernetes cluster.
 Both methods run the same audit image.
 
-This walkthrough explains the original PoC design. Use the [installation guide](bulk-audit-guide.md) and [runbook](bulk-audit-runbook.md) as the authoritative operational instructions.
-This guide describes the repository on 2026-11-01.
+This walkthrough explains the deployment design. Use the [installation guide](bulk-audit-guide.md) and [runbook](bulk-audit-runbook.md) as the operational instructions.
 
 ## 1. What problem does this project solve?
 
@@ -27,7 +26,7 @@ The container still needs network access to SSC and Aviator.
 | Dry run | A preview that connects to the services without performing the audit. |
 | Filter | A selection rule that limits which application versions the action considers. |
 
-This POC audits existing results. The POC does not build application code or start a new security scan.
+This runner audits existing results. It does not build application code or start a new security scan.
 
 | Action | Purpose |
 | --- | --- |
@@ -52,7 +51,7 @@ Only these three runner action names are accepted. `audit-sast` maps to fcli `bu
 | CronJob | A Kubernetes schedule that creates Jobs. | Starts audits at configured times. |
 | Helm | A tool that installs Kubernetes resources from a chart. | Applies customer settings without editing every Kubernetes template. |
 | Helm chart | The templates and default settings under `charts/fcli-bulk-audit/`. | Defines the Job or CronJob and its container configuration. |
-| Helm release | A named installation of the chart, such as `poc`. | Identifies an installation for inspection and removal. |
+| Helm release | A named installation of the chart, such as `audit`. The Job name is then `audit-bulk-audit`. | Identifies an installation for inspection and removal. |
 
 Helm does not build the image or create the cluster.
 Kubernetes can run the image without a Docker Engine on each node.
@@ -195,7 +194,7 @@ flowchart LR
 A platform collector is a separate program that forwards logs, such as Fluent Bit.
 The customer operations team installs the collector and manages access, delivery, and retention.
 Retention means how long the service keeps logs.
-You manage these responsibilities during a local POC.
+You manage these responsibilities for each deployment.
 
 Our Helm chart does not install a collector.
 The Compose CloudWatch override sends console output through Docker's AWS logging driver.
@@ -209,7 +208,7 @@ A persistent volume claim requests storage from Kubernetes.
 ## 5. Folder structure and file reference
 
 Start with `linux/bulk-audit.sh`, `deploy/compose/`, and `charts/fcli-bulk-audit/`.
-The repository also contains general fcli image files that predate this POC.
+The repository also contains general fcli image files.
 
 ```text
 fcli-docker/
@@ -225,10 +224,10 @@ fcli-docker/
 |-- tests/                       Runner and deployment checks
 |-- .github/
 |   `-- workflows/               Automated repository workflows
-|-- docs/                        POC instructions
+|-- docs/                        Install and operations guides
 |-- README.md                    Repository entry point
-|-- FCLI_REPO_CHANGES.md          Earlier repository migration notes
-`-- IMPLEMENTATION_SUMMARY.md     Earlier repository setup notes
+|-- FCLI_REPO_CHANGES.md          Pointer to docs/archive/fcli-repo-changes.md
+`-- IMPLEMENTATION_SUMMARY.md     Pointer to docs/archive/implementation-summary.md
 ```
 
 Paths below are relative to the repository root.
@@ -304,17 +303,17 @@ Local automated tests do not prove that customer credentials, service connection
 
 | File | What the file does and why |
 | --- | --- |
-| `windows/Dockerfile` | Builds general Windows fcli images. The bulk-audit POC uses the Linux image. |
+| `windows/Dockerfile` | Builds general Windows fcli images. Bulk audit uses the Linux image. |
 | `windows/docker-entrypoint.cmd` | Starts commands in the Windows image and displays interactive help. |
 | `windows/welcome.txt` | Supplies the Windows welcome text. |
 | `windows/data.tgz` | Supplies the initial data directory for the Windows image. |
 | `windows/.gitignore` | Excludes a local `fcli.exe` from Git. |
-| `README.md` | Introduces the repository and links to POC instructions. |
+| `README.md` | Introduces the repository and links to the install guide. |
 | `docs/bulk-audit-demo-guide.md` | This explanation for preparing and presenting the demo. |
 | `docs/bulk-audit-runbook.md` | Short PowerShell procedures for Compose and Helm execution. |
 | `docs/bulk-audit-guide.md` | Detailed setup, integrations, troubleshooting, security audit, and remaining work. |
-| `FCLI_REPO_CHANGES.md` | Historical instructions for moving Docker work out of the main fcli repository. |
-| `IMPLEMENTATION_SUMMARY.md` | Historical notes about creating this separate repository. |
+| `docs/archive/fcli-repo-changes.md` | Historical instructions for moving Docker work out of the main fcli repository. |
+| `docs/archive/implementation-summary.md` | Historical notes about creating this separate repository. |
 | `.gitignore` | Excludes local credentials, logs, settings, and generated files from Git. |
 | `.gitattributes` | Sets Linux line endings for shell scripts, Dockerfiles, and YAML files. |
 
@@ -384,14 +383,14 @@ The image check confirms expected fcli options. The image check does not test cr
 
 Run these commands in PowerShell from the repository root after completing the runbook setup.
 Keep `audit.dryRun: true` and `schedule.enabled: false` in the local values.
-Use the release name `poc` only if that release does not already exist.
+Use the release name `audit` only if that release does not already exist. The Job name is `audit-bulk-audit`. The default install is a Job and starts immediately.
 The install command below forces a manual dry run with an audit limit of `1`.
 
 ```powershell
 kubectl config current-context
-helm install poc charts/fcli-bulk-audit --namespace fcli-audit --values charts/fcli-bulk-audit/values.local.yaml --set audit.dryRun=true --set audit.maxAudits=1 --set schedule.enabled=false
+helm install audit charts/fcli-bulk-audit --namespace fcli-audit --values charts/fcli-bulk-audit/values.local.yaml --set audit.dryRun=true --set audit.maxAudits=1 --set schedule.enabled=false
 kubectl -n fcli-audit get jobs,pods
-kubectl -n fcli-audit logs -f job/poc-bulk-audit
+kubectl -n fcli-audit logs -f job/audit-bulk-audit
 ```
 
 Check the cluster context before installing. Repeat the logs command if the Pod is still starting.
@@ -403,7 +402,7 @@ Read the action output to check the audit result.
 1. Check that the previous Job has finished. Look for a `Complete` or `Failed` condition:
 
    ```powershell
-   kubectl -n fcli-audit get job poc-bulk-audit -o 'jsonpath={.status.conditions[*].type}'
+   kubectl -n fcli-audit get job audit-bulk-audit -o 'jsonpath={.status.conditions[*].type}'
    ```
 
    Wait if neither condition appears.
@@ -413,14 +412,14 @@ Read the action output to check the audit result.
    ```powershell
    New-Item -ItemType Directory -Force deploy/compose/logs
    $demoLog = 'deploy/compose/logs/helm-demo-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff') + '.log'
-   kubectl -n fcli-audit logs job/poc-bulk-audit | Out-File -Encoding utf8 -ErrorAction Stop $demoLog
+   kubectl -n fcli-audit logs job/audit-bulk-audit | Out-File -Encoding utf8 -ErrorAction Stop $demoLog
    if ($LASTEXITCODE -ne 0) { throw 'Could not save Job logs. Keep the release and inspect the Pod.' }
    ```
 
 3. Uninstall the release after saving the output:
 
    ```powershell
-   helm uninstall poc --namespace fcli-audit --wait
+   helm uninstall audit --namespace fcli-audit --wait
    ```
 
    Uninstalling removes the Job and its Pods. Default diagnostic storage disappears with the Pod.
@@ -449,21 +448,24 @@ Confirm the expected result in SSC and restore the dry-run setting afterward.
 
 ## 7. What should you say about production readiness?
 
-The POC supplies a working deployment design and security controls.
+The repository supplies a working deployment design and security controls.
 The audit container runs as a regular user with restricted permissions.
 Compose and Helm apply a read-only root filesystem and writable locations for temporary files and logs.
 The runner disables core dumps, limits execution time, and removes temporary session data.
 
-The POC still has limits:
+These limits remain:
 
-- fcli can return exit code `0` after individual audit failures.
-- Dated security reports describe historical images. Review the current CI report for the exact image you plan to deploy.
+- fcli can return exit code `0` after individual audit failures. The runner prints that warning and exits with fcli's status. It does not parse individual application results.
+- `docker.yml` does not publish the audit image. The chart digest stays empty until an operator publishes a scanned image and sets `image.digest`.
+- Dated security reports describe historical images. The current base pin is `AMAZON_LINUX_BASE` in `linux/Dockerfile`. Review the current CI report for the exact image you plan to deploy.
+- The Helm NetworkPolicy allows DNS and the HTTPS ports from the SSC and Aviator URLs. It does not name those hosts. IPv6 link-local addresses stay reachable.
 - The customer must verify credential renewal, network access, and log retention.
 - AWS integration examples require testing in the customer's AWS environment.
-- The customer must validate unattended scheduling before enabling production audits.
+- The customer must validate unattended scheduling before enabling scheduled audits.
 
 Use this closing statement:
 
-> The POC runs the same audit image through Compose or Kubernetes.
+> The same audit image runs through Compose or Kubernetes.
 > Credentials remain separate from the image, and each execution produces logs.
-> Production use still needs service validation, security review, and operational ownership.
+> A zero exit code repeats the fcli status. It does not by itself prove every application audit succeeded.
+> Production use still needs a published image digest, service validation, security review, and operational ownership.
